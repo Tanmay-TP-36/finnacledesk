@@ -36,10 +36,10 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
 1.
-2.
+2. The system validates AI-generated answers against retrieved source passages and predefined audit rules rather than blindly trusting the model. The found_rule_ids() function filters out irrelevant rules, such as FIN-099, ensuring that only applicable rules contribute to the analysis.
 3.
 4. If the model API fails, the system retries the request a limited number of times. If it remains unavailable, FinnacleDesk falls back to its rule-based audit engine, allowing core auditing to continue.
 5.
-6.
+6. The system uses vector embeddings and similarity search to retrieve the most relevant document passages for a query. It ranks passages based on their similarity to the query, allowing the AI to generate context-aware answers using relevant audit documents.
 7. A typical answer costs about $0.00001 (one-thousandth of a cent) roughly 1000 answers per dollar with Gemini 3.5 Flash-Lite.
 8.
