@@ -38,8 +38,8 @@ For each question, write two or three sentences in your own words, with one real
 1.
 2.
 3.
-4.
+4. If the model API fails, the system retries the request a limited number of times. If it remains unavailable, FinnacleDesk falls back to its rule-based audit engine, allowing core auditing to continue.
 5.
 6.
-7.
+7. A typical answer costs about $0.00001 (one-thousandth of a cent) roughly 1000 answers per dollar with Gemini 3.5 Flash-Lite.
 8.
