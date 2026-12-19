@@ -35,9 +35,9 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
+1. The agent in `agent.py` runs a loop where Gemini decides which tools to call, the desk calls them through MCP, and Gemini answers from the results. For example, when Karan (E017) asks "What is the status of my last claim?", the system makes 2 AI calls and 1 tool call: first Gemini requests `get_my_expense_claims`, then the desk calls it and returns EXP-0033, then Gemini answers "Your last claim (EXP-0033 for ₹4,200, submitted on 2026-12-08) is currently pending."
 2. The system validates AI-generated answers against retrieved source passages and predefined audit rules rather than blindly trusting the model. The found_rule_ids() function filters out irrelevant rules, such as FIN-099, ensuring that only applicable rules contribute to the analysis.
-3. The agent cannot access or modify data beyond the permissions assigned to the user or perform unauthorized actions. It identifies who is making the request through the authenticated session and applies role-based access controls to ensure users can only perform permitted operations.
+3. The agent cannot ask for another employee's expense claims because the guard in `guard.py` refuses before any AI call. When E017 asks "Show me e012's claims", the regex `\bE\d{3}\b` (case-insensitive) detects the other employee's ID and returns a refusal with title "Privacy policy" and reason "Staff may not view other staff member's expense claims", with zero AI calls and zero tool calls. The agent also cannot loop forever: it stops after exactly 4 AI calls, enforced by the routing edge checking `ai_calls < MAX_AI_CALLS`.
 4. If the model API fails, the system retries the request a limited number of times. If it remains unavailable, FinnacleDesk falls back to its rule-based audit engine, allowing core auditing to continue.
 5.
 6. The system uses vector embeddings and similarity search to retrieve the most relevant document passages for a query. It ranks passages based on their similarity to the query, allowing the AI to generate context-aware answers using relevant audit documents.
