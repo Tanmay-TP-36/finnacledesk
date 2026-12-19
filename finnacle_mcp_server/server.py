@@ -8,7 +8,6 @@ so write the description for the model: what the tool returns, and in what forma
 import csv
 import json
 import logging
-from pathlib import Path
 from typing import Annotated
 
 from dotenv import load_dotenv
@@ -19,8 +18,6 @@ import handbook_search
 
 load_dotenv()  # this server runs in its own process, so it loads .env itself
 logger = logging.getLogger(__name__)
-
-PROJECT_FOLDER = Path(__file__).parent.parent.absolute()
 
 mcp = FastMCP("finnacle")
 
@@ -57,58 +54,35 @@ def search_handbook(
 
 # Module 3a: add the get_my_expense_claims tool below this line.
 
-
-class GetMyExpenseClaimsInput(BaseModel):
-    """The checked input of get_my_expense_claims: no fields, so the tool accepts no arguments."""
-    pass
+CLAIMS_FILE = handbook_search.PROJECT_FOLDER / "data" / "expense_claims.csv"
 
 
-def load_claims_for(employee_id: str) -> list[dict]:
-    """Load all expense claims for the given employee, newest first.
-
-    Reads data/expense_claims.csv, filters by employee_id, converts amounts to integers,
-    and sorts by submitted_on descending.
-    """
-    claims_file = PROJECT_FOLDER / "data" / "expense_claims.csv"
-    claims = []
-    
-    with open(claims_file, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            if row["employee_id"] == employee_id:
-                # Convert amount from string to int
-                claim = dict(row)
-                claim["amount"] = int(row["amount"])
-                claims.append(claim)
-    
-    # Sort by submitted_on descending (newest first)
-    claims.sort(key=lambda c: c["submitted_on"], reverse=True)
-    return claims
+class NoInput(BaseModel):
+    """get_my_expense_claims takes no input: the model must have no way to name an employee."""
+    model_config = {"extra": "forbid"}
 
 
 @mcp.tool()
 def get_my_expense_claims(ctx: Context) -> str:
     """Get the expense claims of the employee who is asking.
 
-    Input: none. This tool accepts no arguments.
-    Returns: a JSON list of expense claims for the calling employee, newest first. Each claim has:
-    - claim_id: the claim's unique ID (for example EXP-0033)
-    - employee_id: the employee who filed it
-    - expense_date: the date of the expense, as YYYY-MM-DD (for example "2026-12-07")
-    - vendor: who was paid
-    - category: the expense type (for example "meal" or "local_conveyance")
-    - amount: the amount in rupees, as a number (for example 4200)
-    - status: "pending" or "approved"
-    - decided_by: who approved it, or empty if pending
-    - submitted_on: when the claim was filed, as YYYY-MM-DD
-    
-    If the employee has no claims, returns an empty list [].
+    Input: none. Pass an empty object. The desk supplies who is asking; never pass an employee ID.
+    Returns: a JSON list of that employee's claims, newest expense_date first (an empty list if
+    there are none). Each claim has claim_id (for example EXP-0033), employee_id, expense_date
+    (YYYY-MM-DD), vendor, category, amount (in rupees), status (for example pending or approved),
+    decided_by, and submitted_on (YYYY-MM-DD).
     """
-    asker_id = getattr(ctx.request_context.meta, "asker_id", None)
-    if asker_id is None:
-        raise ValueError("asker_id is required in request metadata")
-    
-    claims = load_claims_for(asker_id)
-    logger.info("get_my_expense_claims called by %s, returned %d claims", asker_id, len(claims))
-    return json.dumps(claims, ensure_ascii=False)
+    asker_id = asker_id_from(ctx)
+    logger.info("get_my_expense_claims called by %s", asker_id)
+    if not asker_id:
+        raise ValueError("No asker in the request's _meta: the desk must send asker_id.")
+    NoInput()
 
+    with open(CLAIMS_FILE, encoding="utf-8", newline="") as f:
+        claims = [
+            {**row, "amount": float(row["amount"])}
+            for row in csv.DictReader(f)
+            if row["employee_id"] == asker_id
+        ]
+    claims.sort(key=lambda c: c["expense_date"], reverse=True)
+    return json.dumps(claims, ensure_ascii=False)
