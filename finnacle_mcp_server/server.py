@@ -82,7 +82,7 @@ def get_my_expense_claims(ctx: Context) -> str:
     if not asker_id:
         raise ValueError("No asker in the request's _meta: the desk must send asker_id.")
     NoInput()
-    claims = claims_store.get_claims_for(asker_id)  # from Module 4, the claims database
+    claims = claims_store.get_claims_for(asker_id)
     for claim in claims:
         claim["status_words"] = STATUS_WORDS.get(claim["status"], claim["status"])
     return json.dumps(claims, ensure_ascii=False)
