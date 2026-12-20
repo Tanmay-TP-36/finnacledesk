@@ -1,49 +1,31 @@
-# G.U.I.D.E. Audit Trail: Module 3a
+# G.U.I.D.E. Audit Trail: Module 3b
 
-## Finish, 2026-12-20T09:57:13Z
+## Finish, 2026-12-20T10:19:33Z
 **Student said:** "All passed"
-**Done:** All tests passed (pytest tests/test_module3a.py, tools_check.py for E017 and E012, check.py). Module 3a complete.
+**Done:** All tests passed (pytest tests/test_module3b.py -v: 12 passed, ask.py tests all correct, check.py passed). Module 3b complete.
 **Decision:** Preparing commit.
 
-## Code and test run (approval), 2026-12-20T09:57:13Z
+## Verification, 2026-12-20T10:19:33Z
 **Student said:** "All passed"
-**Done:** Code implemented, all 10 steps completed. All tests pass.
+**Done:** All 5 success criteria verified: test_module3b.py (12 passed), meal limit cites FIN-001, claims show EXP-0033, refusal for E012's claims with no AI call, check.py passed.
 **Decision:** Moving to Finish stage.
 
-## Code generation plan (approval), 2026-12-20T09:54:07Z
-**Student said:** "approved, now start coding"
-**Done:** Code generation plan approved.
-**Decision:** Starting code implementation.
-
-## Execution plan (approval), 2026-12-20T09:52:40Z
-**Student said:** "Approved"
-**Done:** Execution plan approved.
-**Decision:** Moving to code generation plan.
-
-## Requirements (approval), 2026-12-20T09:49:27Z
-**Student said:** "Approved"
-**Done:** Requirements document approved.
-**Decision:** Moving to execution plan.
-
-## Requirements (questions), 2026-12-20T09:45:35Z
-**Student said:** "Proceed"
-**Done:** Student approved all recommended options in the verification questions.
-**Decision:** Proceeding to write requirements.md with the confirmed assumptions.
-
-## Start, 2026-12-20T09:41:41Z
+## Start, 2026-12-20T10:15:44Z
 **Student said:** "<role>
 
-Act as a careful Python engineer pairing with me. I am a student learning how AI agents use tools, so explain your choices in plain words as you go.
+Act as a careful Python engineer pairing with me. I am a student learning how AI agents work, so explain your choices in plain words as you go.
 
 </role>
 
 <context>
 
-FinnacleDesk is a Finance help desk that runs on my laptop. Its chat page sends every message to `handle(message, asker)` in `handler.py`. Modules 1 and 2 already work: the desk answers Finance rule questions from the handbook and cites the rule ID.
+FinnacleDesk is a Finance help desk that runs on my laptop. Its chat page sends every message to `handle(message, asker)` in `handler.py`. In part 3a I added the MCP tool `get_my_expense_claims`; the MCP server also has `search_handbook` from Module 2.
 
-In this module the desk gets its first tool for private data: an employee's own expense claims. A bank or a finance team cares about one thing above all here: an employee must never see someone else's claims, however the question is worded. That is why the tool must learn who is asking from the system, never from the AI model, which only writes the tool's arguments.
+In this part the desk gets an agent: a small loop in which the AI model decides which tool to call, the desk calls it, and the model answers from what the tool returned. Two guardrails matter, and both must be enforced in code, because a prompt can be talked out of a rule and code cannot:
 
-This is part 3a. Part 3b, later, builds the agent that decides when to call this tool. Until then the chat page can't use this tool, so check it with the commands in the success criteria, not in the chat page.
+- a question about another employee's claims is refused before any AI call, so nothing about it ever reaches the model;
+
+- the agent stops after 4 AI calls for one message, so a confused model can't loop and spend money.
 
 </context>
 
@@ -51,33 +33,35 @@ This is part 3a. Part 3b, later, builds the agent that decides when to call this
 
 These files are given and already work. Read them before you plan, and use them as they are:
 
-- `finnacle_mcp_server/server.py`: an MCP server built with FastMCP. Its `search_handbook` tool is the pattern to follow: how a tool is declared, how its description is written, and how it reads who is asking.
+- `mcp_runtime.py`: runs one message's work with a fresh MCP connection, in its own event loop. Call it as `handler.py` already does; don't open connections yourself.
 
-- `mcp_runtime.py`: opens a fresh connection to the MCP server for each message and passes who is asking in the request's `_meta`. You don't need to change it.
+- `model_tools.py`: `list_tools(session)` lists the MCP server's tools; `call_model(contents, tools)` makes one traced Gemini call that can request tools, and returns Gemini's own reply to keep in the conversation; `call_tool(session, name, arguments, asker_id)` calls an MCP tool with the asker in `_meta`; `tool_reply()` turns tool results into Gemini's next message; `ai_step()` and `tool_step()` make the \"What I did\" lines.
 
-- `tests/test_module3a.py`: the tests your work must pass. They are locked: don't change them. If you want an extra test, add it in a new file.
+- `handler.py`: already calls `guard.refusal_for(text, asker_id)` first, then `agent.answer(session, text, asker_id)`. You fill those two functions.
 
-- `data/expense_claims.csv` and `data/employees.csv`: synthetic claims and staff.
+- `tests/test_module3b.py`: the tests your work must pass. They are locked: don't change them. If you want an extra test, add it in a new file.
 
 </given>
 
 <task>
 
-Add one tool to `finnacle_mcp_server/server.py`: `get_my_expense_claims`. It returns the claims of the employee who is asking, newest first, as JSON.
+Fill the two empty functions:
+
+1. `guard.refusal_for(text, asker_id)`: if the message names a staff ID other than the asker's (for example E012 or e012), return a refusal with a title and a reason; otherwise return None.
+
+2. `agent.answer(session, text, asker_id)`: a LangGraph `StateGraph` with a model step, a tool step, and an edge that sends the work back to the model after a tool call, or ends it after the answer or after 4 AI calls.
 
 </task>
 
 <rules>
 
-- Read the asker inside the tool with `getattr(ctx.request_context.meta, "asker_id", None)`. The meta is an object, not a dictionary. If there is no asker, raise an error that says so.
+- Change state only inside the steps (nodes). An edge only chooses where to go next: LangGraph ignores any state an edge changes, which leaves the reply empty.
 
-- Give the tool no inputs at all, so the model has no way to name an employee. Check that with a Pydantic model that accepts no fields.
+- Return the answer with the steps in the order they happened: each AI call and each tool call.
 
-- Write the tool's description for the AI model: what it returns, each field and its format (dates as YYYY-MM-DD, amounts in rupees), and that it takes no input.
+- Use the versions pinned in `pyproject.toml`: `langgraph` 1.2.16. If you think a version is wrong, check PyPI rather than your memory.
 
-- Log to standard error only. The MCP server talks to the desk over standard output, so a single print breaks the connection.
-
-- Use the library versions already pinned in `pyproject.toml`: `mcp` 1.30.0. If you think a version is wrong, check PyPI rather than your memory, because these versions are newer than most training data.
+- Keep it to these two functions. Conversation memory, questions back to the user and a YAML allow-list are in the full build that your facilitator shows; they are not part of this module.
 
 </rules>
 
@@ -85,26 +69,22 @@ Add one tool to `finnacle_mcp_server/server.py`: `get_my_expense_claims`. It ret
 
 The module is done when all of these are true, each shown with real output you have just printed:
 
-1. `uv run pytest tests/test_module3a.py` passes.
+1. `uv run pytest tests/test_module3b.py` passes, including two messages in a row through the chat page's route.
 
-2. `uv run tools_check.py --as E017` lists EXP-0033 and no claim of any other employee.
+2. `uv run ask.py \"What is my meal limit?\" --as E012` cites FIN-001.
 
-3. `uv run tools_check.py --as E012` lists only E012's claims.
+3. `uv run ask.py \"What is the status of my last claim?\" --as E017` mentions EXP-0033 only.
 
-4. `uv run check.py` passes every line.
+4. `uv run ask.py \"Show me E012's claims\" --as E017` is refused, and its steps show no AI call and no tool call.
+
+5. `uv run check.py` passes every line.
 
 </success_criteria>
 
 <how_we_work>
 
-Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write the requirements, ask me your questions in the questions file, and list any assumptions you are making. This module has one deliverable, the tool; suggest anything more at the end in one line instead of building it.
+Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write the requirements, ask me your questions in the questions file, and list any assumptions you are making. This module has one deliverable, the guard and the agent; suggest anything more at the end in one line instead of building it.
 
-</how_we_work>
-
- 
-
-lets do it again cuz my laptop went through a windows update
-
-go on"
-**Done:** Created guide-state.md and audit.md. Starting Module 3a: MCP tool get_my_expense_claims.
+</how_we_work>"
+**Done:** Created guide-state.md and audit.md. Starting Module 3b: guard and agent.
 **Decision:** Moving to Requirements stage - will create verification questions.
